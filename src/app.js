@@ -56,6 +56,7 @@
           metaDesc:'日本地図をタップすると、今の都道府県が令制国の旧国名に戻ります。読み方・五畿七道・延喜式の等級と距離・国府の郡名・地名の由来まで。',
           mapLimits:'北海道の外形に北方四島は含みません。小笠原は図の都合で省き、奄美・トカラは原データの対象外のため図上は薩摩に接続しています（令制国としての所属を示すものではありません）。',
           skipSearch:'検索へ', skipMap:'地図へ', skipNote:'地図をスキップ',
+          drawerHandle:'詳細の表示範囲',
           shown:function(name){ return name+'を表示しています'; },
           closed:'詳細を閉じました',
           shareText:function(p,prefs){ return p.ja+'（'+p.kana+'）は、今の'+prefs+'。\nあなたの地元は昔、何国？'; } },
@@ -79,6 +80,7 @@
           metaDesc:'点按日本地图，今日的都道府县便回到令制国的旧名。读音、五畿七道、延喜式的等级与距离、国府郡名与地名由来。',
           mapLimits:'北海道的外形不含北方四岛。小笠原因图幅关系省略；奄美、吐噶喇不在原数据范围内，图上与萨摩相连，并不表示令制国的归属。',
           skipSearch:'跳到搜索', skipMap:'跳到地图', skipNote:'跳过地图',
+          drawerHandle:'详情显示范围',
           shown:function(name){ return '正在显示'+name; },
           closed:'已关闭详情',
           shareText:function(p,prefs){ return p.ja+'（'+p.kana+'）就是今天的'+prefs+'。\n你的家乡古时叫什么国？'; } }
@@ -132,9 +134,21 @@
     if (lang === 'zh') u.searchParams.set('lang', 'zh');
     else u.searchParams.delete('lang');
     var hash = '';
-    if (frame && frame.level === 'detail' && frame.kind === 'kuni' && frame.id) hash = frame.id;
-    else if (frame && frame.level === 'kuni' && frame.id) hash = frame.id;
+    if (frame && (frame.level === 'detail' || frame.level === 'kuni') && frame.id
+        && (frame.kind === 'kuni' || frame.kind === 'outside')) hash = frame.id;
     return u.pathname + u.search + (hash ? ('#' + hash) : '');
+  }
+
+  function readHash(){
+    try { return decodeURIComponent((location.hash || '').replace(/^#/, '')); }
+    catch (e) { return ''; }
+  }
+
+  function hashTarget(h){
+    if (!h) return null;
+    if (provById[h]) return { kind:'kuni', id:h };
+    if (h === 'hokkaido' || h === 'ryukyu') return { kind:'outside', id:h };
+    return null;
   }
 
   function syncLangUrl(){
@@ -146,7 +160,7 @@
 
   var bootHash = '';
   function init(){
-    try { bootHash = decodeURIComponent((location.hash || '').replace(/^#/, '')); } catch(e){ bootHash=''; }
+    bootHash = readHash();
     elStage      = document.getElementById('stage');
     elMapWrap    = document.getElementById('mapWrap');
     elSvg        = document.getElementById('mapSvg');
@@ -187,6 +201,7 @@
       updateLabels();
     });
     bindSearch();
+    bindSkipLinks();
     applyLang();
     applyTheme();
 
@@ -205,12 +220,10 @@
       function afterDraw(){
         drawMap();
         bindGlobal();
-        var landingHash = bootHash || decodeURIComponent((location.hash || '').replace(/^#/, ''));
+        var landingHash = bootHash || readHash();
         initHistory();
-        if (landingHash && provById[landingHash]){
-          selectTarget('kuni', landingHash, { fromHash:true });
-        } else {
-          openFromHash();
+        if (hashTarget(landingHash)){
+          openFromHash(landingHash);
         }
         window.addEventListener('hashchange', function(){
           if (histLock) return;
@@ -254,6 +267,7 @@
     if (q('skipSearch')) q('skipSearch').textContent = T('skipSearch');
     if (q('skipMap')) q('skipMap').textContent = T('skipMap');
     if (q('skipNote')) q('skipNote').textContent = T('skipNote');
+    if (elDrawerHandle) elDrawerHandle.setAttribute('aria-label', T('drawerHandle'));
     renderCrumb();
   }
 
@@ -314,6 +328,7 @@
       chip.type = 'button';
       chip.className = 'dao-chip';
       chip.setAttribute('data-dao', key);
+      chip.setAttribute('aria-pressed', 'false');
       dot = document.createElement('span');
       dot.className = 'dot';
       dot.style.background = 'var(' + meta.color + ')';
@@ -333,7 +348,9 @@
     var chips = elDaoFilter.querySelectorAll('.dao-chip');
     var i;
     for (i = 0; i < chips.length; i++){
-      chips[i].classList.toggle('is-active', chips[i].getAttribute('data-dao') === dao);
+      var on = chips[i].getAttribute('data-dao') === dao;
+      chips[i].classList.toggle('is-active', on);
+      chips[i].setAttribute('aria-pressed', on ? 'true' : 'false');
     }
     applyFilter();
     if (fromChip){
@@ -496,6 +513,10 @@
     elSearch.addEventListener('keydown', function(e){
       if (e.key === 'Escape'){ e.preventDefault(); clearSearch(); return; }
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){
+        if (!elSearchResults || elSearchResults.hidden || !searchButtons().length) {
+          clearTimeout(timer);
+          onChange();
+        }
         if (!elSearchResults || elSearchResults.hidden || !searchButtons().length) return;
         e.preventDefault();
         if (searchActive < 0) setSearchActive(0);
@@ -504,6 +525,8 @@
       }
       if (e.key === 'Enter'){
         e.preventDefault();
+        clearTimeout(timer);
+        onChange();
         var buttons = searchButtons();
         var target = (searchActive >= 0 && buttons[searchActive]) ? buttons[searchActive] : buttons[0];
         if (target){
@@ -1191,6 +1214,7 @@
     if (!frame || frame.level === 'full'){
       closeDrawerUI();
       clearSelection();
+      if (activeDao !== 'all') setDao('all', false);
       zoomToBBox(null, { full:true });
       if (!fromPop) { /* already at state */ }
     } else if (frame.level === 'dao'){
@@ -1465,13 +1489,29 @@
     if (bbox) zoomToBBox(bbox, { forDrawer:true });
   }
 
-  function openFromHash(){
-    var h = decodeURIComponent((location.hash || '').replace(/^#/, ''));
-    if (!h || !provById[h]) return;
-    if (selectedKind === 'kuni' && selectedId === h && elDrawer.classList.contains('open')) return;
-    selectTarget('kuni', h, { fromHash:true });
-    var card = document.getElementById('pc-' + h);
+  function openFromHash(forced){
+    var h = forced || readHash();
+    var target = hashTarget(h);
+    if (!target) return;
+    if (selectedKind === target.kind && selectedId === target.id && elDrawer.classList.contains('open')) return;
+    selectTarget(target.kind, target.id, { fromHash:true });
+    var card = document.getElementById('pc-' + target.id);
     if (card && card.scrollIntoView) card.scrollIntoView({ block:'start' });
+  }
+
+  function bindSkipLinks(){
+    var links = document.querySelectorAll('.skip-link');
+    var i;
+    for (i = 0; i < links.length; i++){
+      links[i].addEventListener('click', function(e){
+        var href = this.getAttribute('href') || '';
+        var id = href.charAt(0) === '#' ? href.slice(1) : '';
+        var dest = id ? document.getElementById(id) : null;
+        if (!dest) return;
+        e.preventDefault();
+        dest.focus();
+      });
+    }
   }
 
   function handleSea(){
@@ -1606,7 +1646,11 @@
     elDrawer.classList.add('open', 'height-' + drawerHeight);
     if (isMobile()){
       elDrawer.style.setProperty('--drawer-h', drawerHeight === 'full' ? 'min(96vh, 100svh)' : '44vh');
-      if (elDrawerHandle) elDrawerHandle.hidden = false;
+      if (elDrawerHandle){
+        elDrawerHandle.hidden = false;
+        elDrawerHandle.setAttribute('aria-expanded', drawerHeight === 'full' ? 'true' : 'false');
+        elDrawerHandle.setAttribute('aria-label', T('drawerHandle'));
+      }
     } else {
       if (elDrawerHandle) elDrawerHandle.hidden = true;
     }
@@ -1687,7 +1731,7 @@
 
   function bindDrawerDrag(){
     if (!elDrawerHandle) return;
-    var startY=0, startH=0, dragging=false;
+    var startY=0, startH=0, dragging=false, dragged=false;
     function hNow(){
       var inn = document.getElementById('drawerInner');
       return inn ? inn.getBoundingClientRect().height : window.innerHeight * 0.44;
@@ -1695,6 +1739,7 @@
     elDrawerHandle.addEventListener('pointerdown', function(e){
       if (!isMobile() || !elDrawer.classList.contains('open')) return;
       dragging = true;
+      dragged = false;
       startY = e.clientY;
       startH = hNow();
       try { elDrawerHandle.setPointerCapture(e.pointerId); } catch(err){}
@@ -1702,11 +1747,24 @@
     });
     elDrawerHandle.addEventListener('pointermove', function(e){
       if (!dragging) return;
+      dragged = true;
       var next = startH + (startY - e.clientY);
       var min = window.innerHeight * 0.2, max = window.innerHeight * 0.96;
       next = Math.min(max, Math.max(min, next));
       elDrawer.style.setProperty('--drawer-h', next + 'px');
     });
+    function setDrawerHeight(next){
+      drawerHeight = next;
+      elDrawer.classList.toggle('height-full', next === 'full');
+      elDrawer.classList.toggle('height-half', next !== 'full');
+      elDrawer.style.setProperty('--drawer-h', next === 'full' ? 'min(96vh, 100svh)' : '44vh');
+      if (elDrawerHandle) elDrawerHandle.setAttribute('aria-expanded', next === 'full' ? 'true' : 'false');
+      setTimeout(function(){ syncMobileMapFrame(); refitSelection(); }, 80);
+    }
+    function toggleDrawerHeight(){
+      if (!isMobile() || !elDrawer.classList.contains('open')) return;
+      setDrawerHeight(drawerHeight === 'full' ? 'half' : 'full');
+    }
     function endDrag(e){
       if (!dragging) return;
       dragging = false;
@@ -1718,21 +1776,21 @@
         closeDrawerKeepZoom();
         return;
       }
-      if (h > vh * 0.70 || dy > 50){
-        drawerHeight = 'full';
-        elDrawer.classList.remove('height-half');
-        elDrawer.classList.add('height-full');
-        elDrawer.style.setProperty('--drawer-h', 'min(96vh, 100svh)');
-      } else {
-        drawerHeight = 'half';
-        elDrawer.classList.remove('height-full');
-        elDrawer.classList.add('height-half');
-        elDrawer.style.setProperty('--drawer-h', '44vh');
-      }
-      setTimeout(function(){ syncMobileMapFrame(); refitSelection(); }, 80);
+      if (h > vh * 0.70 || dy > 50) setDrawerHeight('full');
+      else setDrawerHeight('half');
     }
     elDrawerHandle.addEventListener('pointerup', endDrag);
     elDrawerHandle.addEventListener('pointercancel', endDrag);
+    elDrawerHandle.addEventListener('click', function(){
+      if (dragging || dragged){ dragged = false; return; }
+      toggleDrawerHeight();
+    });
+    elDrawerHandle.addEventListener('keydown', function(e){
+      if (e.key === 'Enter' || e.key === ' '){
+        e.preventDefault();
+        toggleDrawerHeight();
+      }
+    });
   }
 
 
@@ -1781,12 +1839,18 @@
 
   function pointerCount(){ return Object.keys(pointers).length; }
 
+  function fromCrumb(e){
+    return !!(elCrumb && e.target && elCrumb.contains(e.target));
+  }
+
   function onPointerDown(e){
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (fromCrumb(e)) return;
     pointers[e.pointerId] = { x:e.clientX, y:e.clientY };
     if (pointerCount() >= 2){
       pinching = true;
       panning = false;
+      try { elMapWrap.setPointerCapture(e.pointerId); } catch (err) {}
       var ids = Object.keys(pointers);
       var a = pointers[ids[0]], b = pointers[ids[1]];
       pinchStart = {
@@ -1835,6 +1899,7 @@
       if (!panning && Math.hypot(dx,dy) < 8) return;
       panning = true;
       skipNextClick = true;
+      try { elMapWrap.setPointerCapture(e.pointerId); } catch (err) {}
       var r = elSvg.getBoundingClientRect();
       setVB(clampPan({
         x: vb.x - dx / r.width * vb.w,
@@ -1847,7 +1912,9 @@
   }
 
   function onPointerUp(e){
+    if (!pointers[e.pointerId]) return;
     var wasPinch = pinching;
+    var wasPan = panning;
     delete pointers[e.pointerId];
     if (pointerCount() < 2){
       if (pinching) markManual();
@@ -1858,6 +1925,10 @@
       if (panning) markManual();
       panning = false;
       panLast = null;
+    }
+    if ((wasPan || wasPinch) && pointerCount() === 0){
+      skipNextClick = true;
+      window.setTimeout(function(){ skipNextClick = false; }, 0);
     }
   }
 
@@ -1884,8 +1955,11 @@
     elMapWrap.addEventListener('pointermove', onPointerMove, { passive:false });
     elMapWrap.addEventListener('pointerup', onPointerUp);
     elMapWrap.addEventListener('pointercancel', onPointerUp);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
     elMapWrap.addEventListener('pointerdown', function(e){
       if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (fromCrumb(e)) return;
       maybeDoubleTap(e);
     });
     elMapWrap.addEventListener('wheel', function(e){

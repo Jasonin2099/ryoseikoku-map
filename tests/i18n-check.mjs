@@ -59,6 +59,25 @@ for (const re of [
 const missingUsed = [...used].filter((k) => !jaSet.has(k)).sort();
 if (missingUsed.length) throw new Error('T() keys missing from STR: ' + missingUsed.join(', '));
 
+function parseEntries(body) {
+  const entries = [];
+  const re = /(?:^|,)\s*([A-Za-z][A-Za-z0-9]*)\s*:\s*(?:'((?:\\'|[^'])*)'|"((?:\\"|[^"])*)"|function\s*\()/g;
+  let m;
+  while ((m = re.exec(body))) {
+    entries.push({ key: m[1], value: m[2] != null ? m[2] : m[3], isFn: m[0].includes('function') });
+  }
+  return entries;
+}
+
+for (const [lang, body] of [['ja', keysOf('ja')], ['zh', keysOf('zh')]]) {
+  for (const ent of parseEntries(body)) {
+    if (ent.isFn) continue;
+    if (ent.value == null) continue;
+    if (lang === 'zh' && ent.key === 'pending') continue;
+    if (!String(ent.value).trim()) throw new Error(lang + ' STR.' + ent.key + ' is empty');
+  }
+}
+
 // shareText must exist in both (it is a function, still a key)
 if (!jaSet.has('shareText') || !zhSet.has('shareText')) {
   throw new Error('shareText must exist in both languages');
@@ -66,6 +85,16 @@ if (!jaSet.has('shareText') || !zhSet.has('shareText')) {
 
 if (!html.includes('lang="ja"')) {
   throw new Error('index.html should default to lang=ja');
+}
+
+for (const id of ['skipSearch', 'skipMap', 'skipNote', 'searchInput', 'mapWrap', 'siteFoot', 'drawerHandle']) {
+  if (!html.includes('id="' + id + '"')) throw new Error('index.html missing #' + id);
+}
+if (!/id="mapWrap"[^>]*tabindex="-1"/.test(html) && !/tabindex="-1"[^>]*id="mapWrap"/.test(html)) {
+  throw new Error('map skip target must be focusable');
+}
+if (!/id="siteFoot"[^>]*tabindex="-1"/.test(html) && !/tabindex="-1"[^>]*id="siteFoot"/.test(html)) {
+  throw new Error('footer skip target must be focusable');
 }
 
 console.log('i18n-check ok: ' + jaKeys.length + ' STR keys in ja and zh, ' + used.size + ' T() uses');
