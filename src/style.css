@@ -466,7 +466,10 @@ html[lang="zh-CN"] .tip-kanji{font-family:var(--font-title);}
   }
   .drawer.height-half .drawer-inner{height:44vh;}
   .drawer.height-full .drawer-inner{height:min(96vh, 100svh);}
-  .drawer.height-half .d-full{display:none;}
+  .drawer.height-half .d-full{
+    position:absolute;width:1px;height:1px;padding:0;margin:-1px;
+    overflow:hidden;clip:rect(0,0,0,0);border:0;
+  }
   .drawer-handle{
     display:block;
     position:absolute;top:0;left:0;right:0;height:28px;z-index:3;
@@ -486,7 +489,7 @@ html[lang="zh-CN"] .tip-kanji{font-family:var(--font-title);}
 }
 
 .region:focus-visible{outline:none;stroke:var(--accent-bright);stroke-width:2;filter:brightness(1.4);}
-.dao-chip:focus-visible,.drawer-close:focus-visible,.bar-toggle:focus-visible,.lang-toggle:focus-visible,.search-input:focus-visible,.pc-share:focus-visible,.crumb button:focus-visible{
+.dao-chip:focus-visible,.drawer-close:focus-visible,.drawer-handle:focus-visible,.bar-toggle:focus-visible,.lang-toggle:focus-visible,.search-input:focus-visible,.pc-share:focus-visible,.crumb button:focus-visible{
   outline:2px solid var(--accent-bright);outline-offset:2px;
 }
 
@@ -533,7 +536,12 @@ html[data-theme="light"] .outside-hit.is-flash{filter:none;}
   overflow:visible;
   outline:2px solid var(--accent);
   outline-offset:2px;
+  top:58px;
 }
+#skipMap:focus,
+#skipMap:focus-visible{top:106px;}
+#skipNote:focus,
+#skipNote:focus-visible{top:154px;}
 h2.pc-kanji{
   margin:0;
   font-size:inherit;
@@ -545,6 +553,8 @@ h2.d-prefname{margin-top:0;}
 
 
 .drawer-handle[hidden]{display:none;}
+.drawer-handle:focus{outline:none;}
+.drawer-handle:focus-visible{outline:2px solid var(--accent-bright);outline-offset:-4px;}
 .crumb{
   position:absolute;
   top:max(12px, env(safe-area-inset-top, 0px));

@@ -74,7 +74,7 @@
 </header>
 
 <nav class="dao-filter" id="daoFilter" aria-label="道で絞り込む">
-  <button class="dao-chip is-active" data-dao="all" type="button">すべて</button>
+  <button class="dao-chip is-active" data-dao="all" type="button" aria-pressed="true">すべて</button>
 </nav>
 
 <div class="search-wrap">
@@ -86,7 +86,7 @@
 
 <div class="workspace" id="workspace">
 <main class="stage" id="stage">
-  <div class="map-wrap" id="mapWrap">
+  <div class="map-wrap" id="mapWrap" tabindex="-1">
     <svg id="mapSvg" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="日本の令制国地図" viewBox="0 0 1100 909" preserveAspectRatio="xMidYMid meet">
       <rect id="mapSea" class="map-sea" x="-2000" y="-2000" width="6000" height="6000"></rect>
       <g id="mapLayer"></g>
@@ -104,14 +104,14 @@
 
 <aside class="drawer" id="drawer" aria-hidden="true" aria-label="令制国の詳細">
   <div class="drawer-inner" id="drawerInner">
-    <div class="drawer-handle" id="drawerHandle" hidden></div>
+    <div class="drawer-handle" id="drawerHandle" hidden role="button" tabindex="0" aria-expanded="false" aria-label="詳細の表示範囲"></div>
     <button class="drawer-close" id="drawerClose" type="button" aria-label="閉じる">×</button>
     <div class="drawer-body" id="drawerBody" aria-live="polite"></div>
   </div>
 </aside>
 </div>
 
-<footer class="site-foot" id="siteFoot">
+<footer class="site-foot" id="siteFoot" tabindex="-1">
   <p id="footNote"></p>
   <p id="footLimits"></p>
   <p id="footFont"></p>

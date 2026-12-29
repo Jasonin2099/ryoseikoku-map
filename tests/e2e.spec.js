@@ -347,6 +347,9 @@ test('breadcrumb 全国 returns to full view', async ({ page }) => {
   await page.waitForTimeout(400);
   const vb = await page.evaluate(() => window.__kuniTest.viewBox());
   expect(vb).toBe('0 0 1100 909');
+  await expect(page.locator('#mapWrap')).not.toHaveClass(/filtering/);
+  await expect(page.locator('.dao-chip[data-dao="all"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.dao-chip[data-dao="kinai"]')).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('sea tap deselects without unzooming', async ({ page }) => {
@@ -423,6 +426,90 @@ test('skip link becomes visible on focus and jumps to search', async ({ page }) 
   expect(box.height).toBeGreaterThan(8);
   await skip.press('Enter');
   await expect(page.locator('#searchInput')).toBeFocused();
+});
+
+test('skip links keep the province hash and move focus to the target', async ({ page }) => {
+  await page.goto('/#yamashiro');
+  await expect(page.locator('#drawer')).toHaveClass(/open/);
+  await page.locator('#skipSearch').focus();
+  await page.locator('#skipSearch').press('Enter');
+  await expect(page.locator('#searchInput')).toBeFocused();
+  await expect(page).toHaveURL(/#yamashiro$/);
+  await expect(page.locator('#drawer')).toHaveClass(/open/);
+  await page.locator('#skipMap').focus();
+  await page.locator('#skipMap').press('Enter');
+  await expect(page.locator('#mapWrap')).toBeFocused();
+  await expect(page).toHaveURL(/#yamashiro$/);
+  await page.goto('/');
+  await expect(page.locator('#mapSvg path.kuni-hit')).toHaveCount(68);
+  await page.locator('#skipNote').focus();
+  await page.locator('#skipNote').press('Enter');
+  await expect(page.locator('#siteFoot')).toBeFocused();
+});
+
+test('malformed hash still loads the map', async ({ page }) => {
+  const res = await page.goto('/#%E0%A4%A');
+  expect(res.status()).toBe(200);
+  await expect(page.locator('#mapSvg path.kuni-hit')).toHaveCount(68);
+  await expect(page.locator('#hint')).not.toContainText('失敗');
+});
+
+test('hash opens Hokkaido as an outside region', async ({ page }) => {
+  await page.goto('/#hokkaido');
+  await expect(page.locator('#drawer')).toHaveClass(/open/);
+  await expect(page.locator('#drawerBody')).toContainText('蝦夷地');
+  await expect(page).toHaveURL(/#hokkaido$/);
+});
+
+test('search Enter works before the debounce timer fires', async ({ page }) => {
+  await ready(page);
+  const input = page.locator('#searchInput');
+  await input.click();
+  await input.pressSequentially('やましろ', { delay: 0 });
+  await input.press('Enter');
+  await expect(page.locator('#drawer')).toHaveClass(/open/);
+  await expect(page.locator('#pc-yamashiro .pc-kanji')).toContainText('山城');
+});
+
+test('dao chips expose the active filter', async ({ page }) => {
+  await ready(page);
+  await expect(page.locator('.dao-chip[data-dao="all"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('.dao-chip[data-dao="kinai"]').click();
+  await expect(page.locator('.dao-chip[data-dao="kinai"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.dao-chip[data-dao="all"]')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('click after a pan that ends off the map still selects', async ({ page }) => {
+  await ready(page);
+  await page.locator('.dao-chip[data-dao="kinai"]').click();
+  await page.waitForTimeout(400);
+  const box = await page.locator('#mapWrap').boundingBox();
+  await page.mouse.move(box.x + 30, box.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 90, box.y + 70, { steps: 8 });
+  await page.mouse.move(8, 8, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(20);
+  await page.locator('#kuni-yamashiro').dispatchEvent('click');
+  await expect(page.locator('#drawer')).toHaveClass(/open/);
+  await expect(page.locator('#pc-yamashiro .pc-kanji')).toContainText('山城');
+});
+
+test('mobile drawer handle expands the sheet from the keyboard', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile', 'mobile layout only');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await ready(page);
+  await page.evaluate(() => window.__kuniTest.select('kuni', 'yamashiro'));
+  await expect(page.locator('#drawer')).toHaveClass(/open/);
+  await expect(page.locator('#drawer')).toHaveClass(/height-half/);
+  const handle = page.locator('#drawerHandle');
+  await expect(handle).toBeVisible();
+  await expect(handle).toHaveAttribute('aria-expanded', 'false');
+  await handle.focus();
+  await handle.press('Enter');
+  await expect(page.locator('#drawer')).toHaveClass(/height-full/);
+  await expect(handle).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#pc-yamashiro')).toContainText('由来');
 });
 
 test('keyboard selection moves focus into the drawer', async ({ page }) => {
