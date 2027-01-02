@@ -6,6 +6,7 @@ playwright/.cache/
 .DS_Store
 *.log
 .site-config.json
+kuni-shots/
 
 # Official font file and download cache (not redistributed here)
 .cache/

@@ -63,4 +63,29 @@ const budget = 260 * 1024;
 if (total > budget) {
   throw new Error('dist JSON is ' + total + ' bytes, over the ' + budget + ' byte budget');
 }
+
+const html = await readFile(path.join(dist, 'index.html'), 'utf8');
+const js = await readFile(path.join(dist, 'app.min.js'), 'utf8');
+const css = await readFile(path.join(dist, 'style.min.css'), 'utf8');
+if (html.includes('__ASSET_VERSION__') || js.includes('__ASSET_VERSION__')) {
+  throw new Error('dist still contains __ASSET_VERSION__');
+}
+if (!/href="style\.min\.css\?v=[0-9a-f]+"/.test(html)) {
+  throw new Error('index.html is missing a hashed style.min.css URL');
+}
+if (!/src="app\.min\.js\?v=[0-9a-f]+"/.test(html)) {
+  throw new Error('index.html is missing a hashed app.min.js URL');
+}
+if (!/jinghua-sub\.woff2\?v=[0-9a-f]+/.test(html) || !/jinghua-sub\.woff2\?v=[0-9a-f]+/.test(css)) {
+  throw new Error('font URL is missing the asset version query');
+}
+if (html.includes('href="style.css"') || html.includes('src="app.js"')) {
+  throw new Error('index.html still points at unbuilt source assets');
+}
+try {
+  await readFile(path.join(dist, 'og.png'));
+} catch {
+  throw new Error('dist/og.png is missing');
+}
+
 console.log('dist-check ok: compact JSON and outlines, no duplicated outlines, ' + Math.round(total / 1024) + ' KB total');

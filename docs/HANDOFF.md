@@ -78,4 +78,4 @@ npm run serve
 
 ## 無視するファイル（再掲）
 
-`node_modules/`、`dist/`、`test-results/`、`playwright-report/`、`.cache/`、`vendor/`、フォント原ファイルとサブセット（`*.ttf` `*.otf` `*.woff` `*.woff2`）、サイト固有の設定（`.site-config.json` や `--site` で渡す JSON）。
+`node_modules/`、`dist/`、`test-results/`、`playwright-report/`、`kuni-shots/`、`.cache/`、`vendor/`、フォント原ファイルとサブセット（`*.ttf` `*.otf` `*.woff` `*.woff2`）、サイト固有の設定（`.site-config.json` や `--site` で渡す JSON）。

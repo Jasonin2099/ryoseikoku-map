@@ -8,19 +8,18 @@ import { fileURLToPath } from 'node:url';
 import { minify as minifyJs } from 'terser';
 import CleanCSS from 'clean-css';
 import { compactPath } from './compact-path.mjs';
+import { applySiteConfig, loadSiteConfig, sitePathFromArgv } from './site-config.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
 
-function arg(name) {
-  const i = process.argv.indexOf(name);
-  return i >= 0 ? process.argv[i + 1] : null;
+let site;
+try {
+  site = await loadSiteConfig(sitePathFromArgv(process.argv));
+} catch (err) {
+  console.error(err.message || err);
+  process.exit(1);
 }
-
-const sitePath = arg('--site');
-const site = sitePath
-  ? JSON.parse(await readFile(path.resolve(sitePath), 'utf8'))
-  : null;
 
 await rm(dist, { recursive: true, force: true });
 await mkdir(dist, { recursive: true });
@@ -87,30 +86,7 @@ html = html
   .replace('src="app.js"', `src="app.min.js?v=${version}"`)
   .replace('href="jinghua-sub.woff2"', `href="jinghua-sub.woff2?v=${version}"`);
 
-if (site) {
-  const canon = site.canonical ? site.canonical.replace(/\/?$/, '/') : '';
-  if (canon) {
-    const tags = [
-      `<link rel="canonical" href="${canon}">`,
-      `<link rel="alternate" hreflang="ja" href="${canon}">`,
-      `<meta property="og:url" content="${canon}">`,
-    ];
-    if (site.ogImage) {
-      tags.push(`<meta property="og:image" content="${site.ogImage}">`);
-      tags.push(`<meta name="twitter:image" content="${site.ogImage}">`);
-    }
-    html = html.replace('</title>', `</title>\n${tags.join('\n')}`);
-  }
-  if (site.extraBody) {
-    html = html.replace('</body>', `${site.extraBody}\n</body>`);
-  }
-  if (Array.isArray(site.extraScripts)) {
-    const scripts = site.extraScripts
-      .map((src) => `<script src="${src}" defer></script>`)
-      .join('\n');
-    html = html.replace('</body>', `${scripts}\n</body>`);
-  }
-}
+html = applySiteConfig(html, site);
 
 await writeFile(path.join(dist, 'index.html'), html);
 
@@ -150,6 +126,10 @@ await copyTo(path.join(root, 'assets/apple-touch-icon.png'), 'apple-touch-icon.p
 const ogSrc = site?.ogImageFile
   ? path.resolve(site.ogImageFile)
   : path.join(root, 'assets/og.png');
+if (site?.ogImageFile && !existsSync(ogSrc)) {
+  console.error('ogImageFile does not exist: ' + site.ogImageFile);
+  process.exit(1);
+}
 if (existsSync(ogSrc)) await copyTo(ogSrc, 'og.png');
 
 console.log('built', dist, 'v=' + version);
