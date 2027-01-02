@@ -32,7 +32,7 @@ python3 scripts/build-map.py
 
 - `node_modules/`
 - `dist/`（サブセット書体を含むビルド成果物）
-- `test-results/` と `playwright-report/`
+- `test-results/`、`playwright-report/`、`kuni-shots/`
 - `.cache/` と `vendor/`（Natural Earth の zip、書体の原ファイルなど）
 - `*.ttf` / `*.otf` / `*.woff` / `*.woff2`
 - サイト固有の設定（正規 URL や配信用の追加マークアップ）

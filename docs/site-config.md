@@ -15,9 +15,10 @@
 ```
 
 - `canonical` があるとき、`link rel="canonical"` と `og:url`、`twitter` 用の絶対画像 URL を書きます。
-- `ogImageFile` があるとき、その PNG を `dist/og.png` にコピーします。
+- `ogImageFile` があるとき、その PNG を `dist/og.png` にコピーします。指定したファイルが無いときはビルドを止めます。
 - `extraBody` は `</body>` の直前に差し込む HTML です。
 - `extraScripts` は追加のスクリプト URL です。
+- 設定は JSON オブジェクトです。`--site` のパスが無い、JSON が壊れている、`canonical` / `ogImage` が http(s) でない、といった場合はビルドがエラーで止まります。
 
 ビルド:
 

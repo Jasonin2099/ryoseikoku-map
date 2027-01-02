@@ -17,17 +17,46 @@ const types = {
   '.woff2': 'font/woff2',
 };
 
-const server = createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://127.0.0.1');
-  let file = path.normalize(decodeURIComponent(url.pathname)).replace(/^\/+/, '');
-  if (!file || file.endsWith('/')) file += 'index.html';
-  const full = path.join(root, file);
-  if (!full.startsWith(root) || !existsSync(full) || statSync(full).isDirectory()) {
-    res.writeHead(404); res.end('Not found'); return;
+function resolvePublicFile(urlPath) {
+  let decoded;
+  try {
+    decoded = decodeURIComponent(urlPath);
+  } catch {
+    return { error: 400 };
   }
-  const ext = path.extname(full);
-  res.writeHead(200, { 'Content-Type': types[ext] || 'application/octet-stream' });
-  res.end(await readFile(full));
+  let file = path.normalize(decoded).replace(/^\/+/, '');
+  if (!file || file.endsWith('/')) file += 'index.html';
+  const full = path.resolve(root, file);
+  const rel = path.relative(root, full);
+  if (!rel || rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) {
+    return { error: 404 };
+  }
+  if (!existsSync(full) || statSync(full).isDirectory()) {
+    return { error: 404 };
+  }
+  return { full };
+}
+
+const server = createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url || '/', 'http://127.0.0.1');
+    const resolved = resolvePublicFile(url.pathname);
+    if (resolved.error) {
+      res.writeHead(resolved.error);
+      res.end(resolved.error === 400 ? 'Bad request' : 'Not found');
+      return;
+    }
+    const ext = path.extname(resolved.full);
+    res.writeHead(200, { 'Content-Type': types[ext] || 'application/octet-stream' });
+    res.end(await readFile(resolved.full));
+  } catch {
+    if (!res.headersSent) {
+      res.writeHead(500);
+      res.end('Server error');
+    } else {
+      res.end();
+    }
+  }
 });
 
 server.listen(port, '127.0.0.1', () => {
